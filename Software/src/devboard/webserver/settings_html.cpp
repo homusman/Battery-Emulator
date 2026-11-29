@@ -640,6 +640,9 @@ String raw_settings_processor(const String& var, BatteryEmulatorSettingsStore& s
     return String(clamp_u32(settings.getUInt("CHGTAPERFLOOR", 400), 0, 2000));
   }
 
+  if (var == "CHGTAPERVFLOOR") {
+    return String(clamp_u32(settings.getUInt("CHGTAPERVFLOOR", settings.getUInt("CHGTAPERFLOOR", 400)), 0, 2000));
+  }
   if (var == "CHGTAPERV") {
     return settings.getBool("CHGTAPERV") ? "checked" : "";
   }
@@ -2401,7 +2404,7 @@ String qnhck_zero_text(uint16_t zero_mV) {
         <input type='number' name='CHGTAPERSTART' value="%CHGTAPERSTART%"
         min="50" max="%CHGTAPERMAX%" step="1" />
 
-        <label>Float charge power, W: </label>
+        <label>SoC taper minimum charge power, W: </label>
         <input type='number' name='CHGTAPERFLOOR' value="%CHGTAPERFLOOR%"
         min="0" max="2000" step="10" />
         </div>
@@ -2413,6 +2416,10 @@ String qnhck_zero_text(uint16_t zero_mV) {
         <label>Start tapering at max cell voltage, mV: </label>
         <input type='number' name='CHGTAPERVSTART' value="%CHGTAPERVSTART%"
         min="3000" max="3600" step="1" />
+
+        <label>Voltage taper minimum charge power, W: </label>
+        <input type='number' name='CHGTAPERVFLOOR' value="%CHGTAPERVFLOOR%"
+        min="0" max="2000" step="10" />
 
         <label>Reach 0W at max cell voltage, mV: </label>
         <input type='number' name='CHGTAPERVEND' value="%CHGTAPERVEND%"

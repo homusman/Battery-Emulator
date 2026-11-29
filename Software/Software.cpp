@@ -25,6 +25,7 @@
 #include "src/devboard/safety/parallel_safety.h"
 #include "src/devboard/safety/safety.h"
 #include "src/devboard/sdcard/sdcard.h"
+#include "src/devboard/utils/charge_taper.h"
 #include "src/devboard/utils/events.h"
 #include "src/devboard/utils/led_handler.h"
 #include "src/devboard/utils/logging.h"
@@ -205,20 +206,8 @@ static void filter_charge_taper_soc(void) {
       }
     }
 
-    uint32_t base_W = charge_W;  // Allowance entering the taper, after the user/remote cap
-    charge_W = (charge_W * (uint32_t)(10000 - soc)) / band;
-
-    /* Optional float charge power: hold a minimum charge power through the
-       tail of the band, dropping to 0W only at 100.00% scaled SOC. Keeps
-       inverters above their minimum stable charging power (avoids standby
-       cycling), provides a steady balancing trickle, and guarantees the
-       charge session terminates instead of asymptotically stalling below
-       full. Only applied when the allowance entering the taper is non-zero,
-       so it never overrides a zero coming from the BMS itself or from the
-       safety layer (cell overvoltage, battery full, pause states). */
-    if (base_W > 0 && charge_taper_floor_W > 0 && soc < 10000 && charge_W < charge_taper_floor_W) {
-      charge_W = charge_taper_floor_W;
-    }
+    // The floor cannot raise a BMS, safety or user allowance, and is zero at 100% scaled SoC.
+    charge_W = tapered_charge_power_W(charge_W, 10000 - soc, band, charge_taper_soc_floor_W);
 
     datalayer.battery.status.max_charge_power_W = charge_W;
 
@@ -249,8 +238,8 @@ static void filter_charge_taper_soc(void) {
 static uint32_t pre_taper_charge_W = 0;
 
 /* Linear charge power taper on the highest cell voltage: full power up to charge_taper_v_start_mV,
-   falling to 0W at charge_taper_v_end_mV. Same profile as the SOC taper, including the float
-   charge power held through the band. At the end voltage charging stops and stays stopped until
+   falling to 0W at charge_taper_v_end_mV. The voltage floor is independent of the SOC floor
+   and neither can raise an existing allowance. At the end voltage charging stops and stays stopped until
    the highest cell has fallen 50mV below it, so the charge session ends instead of restarting
    every time the cells relax. Meant for chemistries with a flat curve (LFP) where the SOC the
    BMS reports near the top cannot be trusted. */
@@ -293,11 +282,7 @@ static void filter_charge_taper_voltage(void) {
 
   uint32_t charge_W = 0;
   if (!latched) {
-    charge_W = (base_W * (uint32_t)(end_mV - vmax)) / (uint32_t)(end_mV - start_mV);
-    uint32_t floor_W = charge_taper_floor_W < base_W ? charge_taper_floor_W : base_W;
-    if (base_W > 0 && floor_W > 0 && charge_W < floor_W) {
-      charge_W = floor_W;
-    }
+    charge_W = tapered_charge_power_W(base_W, end_mV - vmax, end_mV - start_mV, charge_taper_voltage_floor_W);
   }
 
   if (charge_W < datalayer.battery.status.max_charge_power_W) {
@@ -653,12 +638,12 @@ void core_loop(void*) {
       }
       soc_observer_update();  // Own SOC/current for pack 1 when enabled, before anything reads real_soc
       update_calculated_values(currentMillis);
-      update_machineryprotection(currentMillis);  // Check safeties
+      update_machineryprotection(currentMillis);                         // Check safeties
       pre_taper_charge_W = datalayer.battery.status.max_charge_power_W;  // Shared input of both tapers
-      filter_charge_taper_soc();                  // Taper charge limit near full SOC (runs after safeties, before LPF)
-      filter_charge_taper_voltage();              // Taper charge limit on max cell voltage (lower of the two wins)
-      filter_inverter_limits();                   // Smooth limits towards inverter (runs after safeties on purpose)
-      update_aggregate_limits();                  // Fold pack 2/3 into the inverter limits, after every filter
+      filter_charge_taper_soc();      // Taper charge limit near full SOC (runs after safeties, before LPF)
+      filter_charge_taper_voltage();  // Taper charge limit on max cell voltage (lower of the two wins)
+      filter_inverter_limits();       // Smooth limits towards inverter (runs after safeties on purpose)
+      update_aggregate_limits();      // Fold pack 2/3 into the inverter limits, after every filter
 
       // Update values heading towards inverter
       if (inverter) {

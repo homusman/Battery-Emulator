@@ -215,7 +215,9 @@ void init_stored_settings() {
   charge_taper_soc = settings.getBool("CHGTAPERSOC", false);
   charge_taper_band_pptt = 10000 - (settings.getUInt("CHGTAPERSTART", 95) *
                                     100);  // Stored as start SOC in whole percent, used as band in pptt
-  charge_taper_floor_W = settings.getUInt("CHGTAPERFLOOR", 400);
+  // The legacy shared floor stays the SoC setting. An unset voltage floor inherits it.
+  charge_taper_soc_floor_W = CONSTRAIN(settings.getUInt("CHGTAPERFLOOR", 400), 0u, 2000u);
+  charge_taper_voltage_floor_W = CONSTRAIN(settings.getUInt("CHGTAPERVFLOOR", charge_taper_soc_floor_W), 0u, 2000u);
   charge_taper_voltage = settings.getBool("CHGTAPERV", false);
   charge_taper_v_start_mV = settings.getUInt("CHGTAPERVSTART", 3400);
   charge_taper_v_end_mV = settings.getUInt("CHGTAPERVEND", 3450);
