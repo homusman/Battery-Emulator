@@ -2,6 +2,7 @@
 #define SOC_OBSERVER_H
 
 #include <stdint.h>
+#include "soc_observer_progress.h"
 
 /* SOC observer: BE's own coulomb counter for packs whose BMS cannot see the pack current (for
    example a Tesla pack running without its PCS). The power comes from outside over MQTT, so
@@ -48,8 +49,9 @@ struct SocObserverLeg {
     whole time, no manual SOC change and no loop stall in between, and lasted a few minutes at least. Only clean
     legs can change the capacity. The "all" figures are the latest completed leg in each direction, clean or not. */
 struct SocObserverStats {
-  SocObserverLeg clean_charge;     // empty anchor -> full anchor
-  SocObserverLeg clean_discharge;  // full anchor -> empty anchor
+  SocObserverProgress current_leg;  // live diagnostic counts, including unanchored/unclean progress
+  SocObserverLeg clean_charge;      // empty anchor -> full anchor
+  SocObserverLeg clean_discharge;   // full anchor -> empty anchor
   SocObserverLeg all_charge;
   SocObserverLeg all_discharge;
   uint32_t cap_mAh = 0;                  // working capacity in use; learning never changes nominal Ah

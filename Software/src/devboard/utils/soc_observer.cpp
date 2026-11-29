@@ -104,6 +104,7 @@ void soc_observer_update() {
     return;
   }
 
+  soc_observer_stats.current_leg.counting = false;
   static bool initialised = false;
   static bool learned_loaded = false;
   static float soc_pptt = 0.0f;
@@ -131,6 +132,7 @@ void soc_observer_update() {
   const uint32_t now = millis();
 
   auto mark_dirty = [&](const char* why) {
+    soc_observer_stats.current_leg.mark_dirty(why);
     if (!leg_dirty) {
       leg_dirty = true;
       leg_why = why;
@@ -195,6 +197,7 @@ void soc_observer_update() {
     last_ms = now;
     last_save_ms = now;
     initialised = true;
+    soc_observer_stats.current_leg.reset(0);
     logging.printf("SOC observer started at %.2f%%\n", soc_pptt / 100.0f);
   }
 
@@ -238,6 +241,7 @@ void soc_observer_update() {
     at_full = false;
     at_empty = false;
     leg_start = 0;  // a manual SOC makes the leg in progress meaningless
+    soc_observer_stats.current_leg.reset(0);
     save_now = true;
     logging.printf("SOC observer set to %.2f%%\n", soc_pptt / 100.0f);
   }
@@ -270,6 +274,7 @@ void soc_observer_update() {
       soc_pptt += dAh * 1000.0f / (float)soc_observer_stats.cap_mAh * 10000.0f;
       leg_Wh += dWh;
       leg_Ah += dAh;
+      soc_observer_stats.current_leg.add(dAh);
       leg_s += dt_s;
     } else {
       mark_dirty("no pack voltage");
@@ -346,6 +351,7 @@ void soc_observer_update() {
       }
     }
     leg_start = at_full_anchor ? 1 : 2;
+    soc_observer_stats.current_leg.reset(leg_start);
     leg_Wh = 0.0f;
     leg_Ah = 0.0f;
     leg_s = 0.0f;

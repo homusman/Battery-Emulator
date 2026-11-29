@@ -238,6 +238,9 @@ static const SensorConfig batterySensorConfigTemplate[] = {
     // qualified (and can teach the capacity), "all" is the last leg completed in each direction, clean or not.
     // With the observer on, State of Health above is the observer's own figure. This is the BMS's.
     {"state_of_health_bms", "State of Health (BMS)", "%", "", soc_observer_shows_bms},
+    {"observer_current_leg_charge_ah", "Observer current leg charge (Ah)", "Ah", "", soc_observer_shows_bms},
+    {"observer_current_leg_discharge_ah", "Observer current leg discharge (Ah)", "Ah", "", soc_observer_shows_bms},
+    {"observer_current_leg_net_ah", "Observer current leg net (Ah)", "Ah", "", soc_observer_shows_bms},
     {"observer_capacity_ah", "Observer capacity in use", "Ah", "", soc_observer_shows_bms},
     {"observer_calculated_remaining_kwh", "Observer calculated remaining energy", "kWh", "energy_storage",
      soc_observer_shows_bms},
@@ -542,6 +545,20 @@ void set_battery_attributes(JsonDocument& doc, const DATALAYER_BATTERY_TYPE& bat
   if (soc_observer_enabled && &battery_data == &datalayer.battery) {
     // Leg figures are omitted until a leg has been completed, so they read unknown rather than 0
     const SocObserverStats& os = soc_observer_stats;
+    if (os.current_leg.valid) {
+      const SocObserverProgress& progress = os.current_leg;
+      doc["observer_current_leg_charge_ah"] = progress.charge_Ah;
+      doc["observer_current_leg_discharge_ah"] = progress.discharge_Ah;
+      doc["observer_current_leg_net_ah"] = progress.net_Ah;
+      doc["observer_current_leg_start_anchor"] = progress.anchor == 1   ? "full"
+                                                 : progress.anchor == 2 ? "empty"
+                                                                        : "none";
+      doc["observer_current_leg_counting"] = progress.counting;
+      doc["observer_current_leg_clean_so_far"] = progress.anchor != 0 && !progress.dirty;
+      doc["observer_current_leg_reason"] = progress.reason != nullptr ? progress.reason
+                                           : progress.anchor == 0     ? "awaiting first anchor"
+                                                                      : "none";
+    }
     if (os.cap_mAh > 0) {
       doc["observer_capacity_ah"] = ((float)os.cap_mAh) / 1000.0f;
       doc["observer_calculated_remaining_kwh"] = os.calculated_remaining_Wh / 1000.0;
@@ -840,6 +857,15 @@ static bool publish_sensor_discovery(const SensorConfig& config, const char* id_
   if (strncmp(config.entity_id, "observer_", strlen("observer_")) == 0) {
     doc["state_class"] = "measurement";
     doc["suggested_display_precision"] = (config.unit != nullptr && strcmp(config.unit, "%") == 0) ? 1 : 2;
+  }
+  if (strncmp(config.entity_id, "observer_current_leg_", strlen("observer_current_leg_")) == 0) {
+    doc["entity_category"] = "diagnostic";
+    doc["json_attributes_topic"] = state_topic;
+    doc["json_attributes_template"] =
+        "{{ {'start_anchor': value_json.observer_current_leg_start_anchor | default('none'), "
+        "'counting': value_json.observer_current_leg_counting | default(false), "
+        "'clean_so_far': value_json.observer_current_leg_clean_so_far | default(false), "
+        "'reason': value_json.observer_current_leg_reason | default('not initialized')} | tojson }}";
   }
   // "heap_fragmentation" is a percentage with no matching device_class either. Mark it as a
   // measurement and show one decimal, like the ESPHome debug sensor does.
