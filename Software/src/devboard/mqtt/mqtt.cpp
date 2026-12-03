@@ -20,6 +20,7 @@
 #include "../utils/timer.h"
 #include "../webserver/webserver.h"
 #include "mqtt_client.h"
+#include "observer_soc_discovery.h"
 
 std::string mqtt_user;
 std::string mqtt_password;
@@ -539,6 +540,14 @@ void set_battery_attributes(JsonDocument& doc, const DATALAYER_BATTERY_TYPE& bat
     doc["SOC"] = ((float)battery_data.status.reported_soc) / 100.0f;
   }
   doc["SOC_real"] = ((float)battery_data.status.real_soc) / 100.0f;
+  if (&battery_data == &datalayer.battery) {
+    const bool ready =
+        soc_observer_enabled && soc_observer_stats.cap_mAh > 0 && !datalayer.battery_settings.user_requests_balancing;
+    doc["observer_soc_ready"] = ready;
+    if (ready && soc_observer_stats.current_leg.valid) {
+      doc["observer_soc"] = ((float)battery_data.status.real_soc) / 100.0f;
+    }
+  }
   if (soc_observer_enabled && soc_observer_bms_valid && &battery_data == &datalayer.battery) {
     doc["SOC_bms"] = ((float)soc_observer_bms_pptt) / 100.0f;  // What the BMS said before the observer replaced it
   }
@@ -1304,6 +1313,22 @@ static bool publish_buttons_discovery(void) {
           return false;
         }
         doc.clear();
+      }
+      // The calibration control uses the same device and discovery retry lifecycle.
+      const String soc_config_topic =
+          String(ha_autodiscovery_topic.c_str()) + "/number/" + topic_name + "/observer_soc/config";
+      if (soc_observer_enabled) {
+        set_common_discovery_attributes(doc);
+        set_observer_soc_discovery(doc, button_command_topics[BTN_SET_SOC].c_str(), info_topics[0].c_str());
+        doc["unique_id"] = default_entity_id_prefix + "observer_soc_override";
+        doc["default_entity_id"] = "number." + default_entity_id_prefix + "observer_soc_override";
+        serializeJson(doc, mqtt_msg, MQTT_MSG_BUFFER_SIZE);
+        if (!mqtt_publish(soc_config_topic.c_str(), mqtt_msg, true)) {
+          return false;
+        }
+        doc.clear();
+      } else if (!mqtt_publish(soc_config_topic.c_str(), "", true)) {
+        return false;
       }
       // Only mark done once ALL button configs went out. The old code set the flag on the
       // first successful publish, so a mid-loop failure left the remaining buttons

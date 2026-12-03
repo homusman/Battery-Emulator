@@ -1,4 +1,6 @@
 import os
+import hashlib
+from pathlib import Path
 import subprocess
 
 Import("env")
@@ -8,6 +10,9 @@ VERSION_H = os.path.join("Software", "src", "devboard", "utils", "version_autoge
 
 
 def git(*args):
+    root = subprocess.check_output(["git", "rev-parse", "--show-toplevel"], stderr=subprocess.DEVNULL).decode().strip()
+    if Path(root).resolve() != Path.cwd().resolve():
+        raise OSError("Source archive is not its own Git repository")
     return subprocess.check_output(["git", *args], stderr=subprocess.DEVNULL).decode().strip()
 
 
@@ -29,14 +34,14 @@ def define(name, value):
 tag = None
 try:
     tag = git("describe", "--tags", "--exact-match")
-except subprocess.CalledProcessError:
+except (subprocess.CalledProcessError, OSError):
     pass
 
 # Ancestor tag (dev build base)
 ancestor_tag = None
 try:
     ancestor_tag = git("describe", "--tags", "--abbrev=0")
-except subprocess.CalledProcessError:
+except (subprocess.CalledProcessError, OSError):
     pass
 
 # Full SHA + short form
@@ -44,7 +49,7 @@ sha = short_sha = None
 try:
     sha = git("rev-parse", "HEAD")
     short_sha = sha[:7]
-except subprocess.CalledProcessError:
+except (subprocess.CalledProcessError, OSError):
     pass
 
 branch = None
@@ -52,8 +57,38 @@ try:
     ref = git("rev-parse", "--abbrev-ref", "HEAD")
     if ref and ref != "HEAD":
         branch = ref
-except subprocess.CalledProcessError:
+except (subprocess.CalledProcessError, OSError):
     pass
+
+# Distinguish local source edits, including new source files, without hashing build outputs.
+source_id = None
+dirty = False
+try:
+    paths = git("ls-files", "--cached", "--others", "--exclude-standard", "--",
+                "Software", "boards", "web_data", "tools", "platformio.ini", "sdkconfig.be_size.defaults").splitlines()
+    digest = hashlib.sha256()
+    paths = [name for name in paths if "__pycache__" not in Path(name).parts and not name.endswith(".pyc")]
+    for name in sorted(set(paths)):
+        path = Path(name)
+        digest.update(name.encode("utf-8") + b"\0")
+        digest.update(path.read_bytes() if path.is_file() else b"<deleted>")
+    source_id = digest.hexdigest()[:10]
+    changed = git("diff", "--name-only", "HEAD", "--", "Software", "boards", "web_data", "tools",
+                  "platformio.ini", "sdkconfig.be_size.defaults").splitlines()
+    tracked = set(git("ls-files", "--cached", "--", "Software", "boards", "web_data", "tools",
+                      "platformio.ini", "sdkconfig.be_size.defaults").splitlines())
+    dirty = bool(changed) or any(name not in tracked for name in paths)
+except (subprocess.CalledProcessError, OSError):
+    # Archives have no Git metadata. A source fingerprint still identifies their content.
+    digest = hashlib.sha256()
+    for folder in ("Software", "boards", "web_data", "tools"):
+        for path in sorted(Path(folder).rglob("*")):
+            if path.is_file() and path.name != "version_autogen.h" and "__pycache__" not in path.parts:
+                digest.update(path.as_posix().encode("utf-8") + b"\0" + path.read_bytes())
+    for name in ("platformio.ini", "sdkconfig.be_size.defaults"):
+        if Path(name).is_file():
+            digest.update(name.encode("utf-8") + b"\0" + Path(name).read_bytes())
+    source_id = digest.hexdigest()[:10]
 
 # GitHub org + repo name (split from "owner/repo")
 github_org = github_repo = None
@@ -81,6 +116,8 @@ new_content = (
     f"{define('GIT_SHA', sha)}"
     f"{define('GIT_SHORT_SHA', short_sha)}"
     f"{define('GIT_BRANCH', branch)}"
+    f"{define('BUILD_SOURCE_ID', source_id)}"
+    f"{define('BUILD_DIRTY', '1' if dirty else None)}"
     f"{define('GITHUB_ORG', github_org)}"
     f"{define('GITHUB_REPO', github_repo)}"
     f"{define('GITHUB_PR', github_pr)}"

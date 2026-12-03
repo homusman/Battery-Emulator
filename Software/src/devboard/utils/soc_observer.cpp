@@ -186,7 +186,11 @@ void soc_observer_update() {
   if (!initialised) {
     BatteryEmulatorSettingsStore settings(true);
     const uint32_t saved = settings.getUInt("SOCOBSPPTT", 0xFFFFFFFF);
-    if (saved <= 10000) {
+    if (pending_soc_pptt >= 0) {
+      // An operator calibration can seed a pack whose BMS has no usable initial SoC.
+      // The normal pending-command path below still applies and persists the reset.
+      soc_pptt = (float)pending_soc_pptt;
+    } else if (saved <= 10000) {
       soc_pptt = (float)saved;
     } else if (st.real_soc > 0 && st.real_soc <= 10000) {
       soc_pptt = (float)st.real_soc;  // first ever start: take the BMS figure, then correct it with SET_SOC
