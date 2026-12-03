@@ -54,8 +54,7 @@ struct SocObserverStats {
   SocObserverLeg clean_discharge;   // full anchor -> empty anchor
   SocObserverLeg all_charge;
   SocObserverLeg all_discharge;
-  uint32_t cap_mAh = 0;                  // working capacity in use; learning never changes nominal Ah
-  double calculated_remaining_Wh = 0.0;  // diagnostic only: working Ah * SOC * present voltage
+  uint32_t cap_mAh = 0;  // working capacity in use; learning never changes nominal Ah
 };
 extern SocObserverStats soc_observer_stats;
 

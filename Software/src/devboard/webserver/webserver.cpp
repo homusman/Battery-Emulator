@@ -1458,8 +1458,6 @@ static void render_battery_card(String& content, const String& style, const Batt
   if (pack_index == 1 && soc_observer_enabled && soc_observer_stats.cap_mAh > 0) {
     content += "<h4 style='color: white;'>Observer capacity in use: " + String(soc_observer_stats.cap_mAh / 1000.0, 1) +
                " Ah</h4>";
-    content += "<h4 style='color: white;'>Calculated remaining energy (present voltage): " +
-               String(soc_observer_stats.calculated_remaining_Wh / 1000.0, 2) + " kWh</h4>";
   }
 
   if (system_card) {

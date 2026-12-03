@@ -243,8 +243,6 @@ static const SensorConfig batterySensorConfigTemplate[] = {
     {"observer_current_leg_discharge_ah", "Observer current leg discharge (Ah)", "Ah", "", soc_observer_shows_bms},
     {"observer_current_leg_net_ah", "Observer current leg net (Ah)", "Ah", "", soc_observer_shows_bms},
     {"observer_capacity_ah", "Observer capacity in use", "Ah", "", soc_observer_shows_bms},
-    {"observer_calculated_remaining_kwh", "Observer calculated remaining energy", "kWh", "energy_storage",
-     soc_observer_shows_bms},
     {"observer_charge_kwh", "Observer charge leg, clean", "kWh", "energy_storage", soc_observer_shows_bms},
     {"observer_discharge_kwh", "Observer discharge leg, clean", "kWh", "energy_storage", soc_observer_shows_bms},
     {"observer_charge_ah", "Observer charge leg, clean (Ah)", "Ah", "", soc_observer_shows_bms},
@@ -570,7 +568,6 @@ void set_battery_attributes(JsonDocument& doc, const DATALAYER_BATTERY_TYPE& bat
     }
     if (os.cap_mAh > 0) {
       doc["observer_capacity_ah"] = ((float)os.cap_mAh) / 1000.0f;
-      doc["observer_calculated_remaining_kwh"] = os.calculated_remaining_Wh / 1000.0;
     }
     if (soc_observer_bms_soh_valid) {
       doc["state_of_health_bms"] = ((float)soc_observer_bms_soh_pptt) / 100.0f;
@@ -942,6 +939,11 @@ static bool publish_common_info(void) {
     DocClearGuard guard(shared_doc);
     // Battery sensors: one discovery config per template entry per present battery.
     for (const auto& target : battery_targets) {
+      // Remove the retired voltage-derived estimate from retained HA discovery.
+      const String retired_id = String("observer_calculated_remaining_kwh") + target.id_suffix;
+      if (!mqtt_publish(generateCommonInfoAutoConfigTopic(retired_id.c_str()).c_str(), "", true)) {
+        return false;
+      }
       Battery* bat = *target.bat;
       if (bat == nullptr) {
         continue;

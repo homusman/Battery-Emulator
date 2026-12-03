@@ -405,12 +405,10 @@ void soc_observer_update() {
   st.real_soc = (uint16_t)lroundf(soc_pptt);
   const SocObserverMetrics metrics =
       calculate_soc_observer_metrics(soc_observer_stats.cap_mAh, soc_observer_nominal_capacity_Ah,
-                                     datalayer.battery.info.total_capacity_Wh, st.real_soc, st.voltage_dV);
+                                     datalayer.battery.info.total_capacity_Wh, st.real_soc);
   st.remaining_capacity_Wh = metrics.remaining_Wh;
   st.soh_pptt = metrics.soh_pptt;
   st.soh_available = metrics.soh_valid;
-  // Diagnostic energy at present voltage, with no separate energy-capacity learning or feedback.
-  soc_observer_stats.calculated_remaining_Wh = metrics.calculated_remaining_Wh;
 
   // Keep the BMS's own energy-based health estimate as a separate MQTT diagnostic.
   const double bol_Wh = (double)datalayer_extended.tesla.battery_beginning_of_life * 1000.0;
