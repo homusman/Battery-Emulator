@@ -20,6 +20,7 @@ extern uint16_t soc_observer_learn_rate_pct;       // 100 = take the measured va
 extern uint16_t soc_observer_full_mV;              // max cell at/above this (and idle) re-anchors SOC to the full value
 extern uint16_t soc_observer_empty_mV;             // min cell at/below this re-anchors SOC to the empty value
 extern uint16_t soc_observer_full_pptt;            // SOC set at the full anchor, 0.01% units (10000 = 100%)
+extern uint16_t soc_observer_unconfirmed_min_pptt;  // reported floor before confirmed empty anchor, 0.01% units
 extern uint16_t soc_observer_unconfirmed_max_pptt;  // reported ceiling before confirmed full anchor, 0.01% units
 extern uint16_t soc_observer_empty_pptt;           // SOC set at the empty anchor, 0.01% units
 extern uint16_t soc_observer_anchor_max_W;         // |power| must be at or below this for the full anchor to count

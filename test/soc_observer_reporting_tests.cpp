@@ -24,3 +24,14 @@ TEST(SocObserverReporting, LegStatusTracksAnchorDirtAndReset) {
   p.reset(1);
   EXPECT_STREQ(soc_observer_leg_status(p), "clean_so_far");
 }
+
+TEST(SocObserverReporting, FloorWaitsForVoltageAnchorAndDoesNotRescale) {
+  EXPECT_EQ(soc_observer_reported_window(100, false, false, 9800, 600), 600);
+  EXPECT_EQ(soc_observer_reported_window(0, false, false, 9800, 600), 600);
+  EXPECT_EQ(soc_observer_reported_window(0, false, true, 9800, 600), 0);
+  EXPECT_EQ(soc_observer_reported_window(700, false, false, 9800, 600), 700);
+  EXPECT_EQ(soc_observer_reported_window(0, false, false, 9999, 1), 1);
+  EXPECT_EQ(soc_observer_reported_window(10000, false, false, 9800, 600), 9800);
+  EXPECT_EQ(soc_observer_reported_window(10000, true, false, 9800, 600), 10000);
+  EXPECT_EQ(soc_observer_reported_window(100, false, false, 9800, 9900), 9799);
+}

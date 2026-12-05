@@ -740,10 +740,21 @@ void init_webserver() {
             }
           }
 
-          if (p->name() == "SOCOBSREPORTMAX") {
-            const float percent = p->value().toFloat();
-            if (isfinite(percent) && percent >= 0.01f && percent <= 99.99f) {
-              settings.saveUInt("SOCOBSREPORTMAX", (uint32_t)lroundf(percent * 100.0f));
+          if (p->name() == "SOCOBSREPORTMAX" || p->name() == "SOCOBSREPORTMIN") {
+            const auto minParam = request->getParam("SOCOBSREPORTMIN", true);
+            const auto maxParam = request->getParam("SOCOBSREPORTMAX", true);
+            const float minimum = minParam ? minParam->value().toFloat()
+                                           : settings.getUInt("SOCOBSREPORTMIN", 1) / 100.0f;
+            const float maximum = maxParam ? maxParam->value().toFloat()
+                                           : settings.getUInt("SOCOBSREPORTMAX", 9999) / 100.0f;
+            if (isfinite(minimum) && isfinite(maximum) && minimum >= 0.01f && maximum <= 99.99f &&
+                minimum < maximum) {
+              const uint32_t lo = (uint32_t)lroundf(minimum * 100.0f);
+              const uint32_t hi = (uint32_t)lroundf(maximum * 100.0f);
+              if (lo < hi) {
+                settings.saveUInt("SOCOBSREPORTMIN", lo);
+                settings.saveUInt("SOCOBSREPORTMAX", hi);
+              }
             }
           }
           for (auto& uintSetting : uintSettingNames) {

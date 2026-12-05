@@ -679,6 +679,9 @@ String raw_settings_processor(const String& var, BatteryEmulatorSettingsStore& s
   if (var == "SOCOBSEMPTYMV") {
     return String(clamp_u32(settings.getUInt("SOCOBSEMPTYMV", 3150), 2000, 4000));
   }
+  if (var == "SOCOBSREPORTMIN") {
+    return String(clamp_u32(settings.getUInt("SOCOBSREPORTMIN", 1), 1, 9998) / 100.0f, 2);
+  }
   if (var == "SOCOBSREPORTMAX") {
     return String(clamp_u32(settings.getUInt("SOCOBSREPORTMAX", 9999), 1, 9999) / 100.0f, 2);
   }
@@ -2473,6 +2476,14 @@ String qnhck_zero_text(uint16_t zero_mV) {
         <p style="grid-column: 1 / -1; margin: 0 0 8px;">Caps the inverter-facing SOC after scaling until the full anchor is confirmed.
         Default 99.99&#37;. The Ah counter keeps running internally. Choose below the inverter's
         charge-stop threshold. Voltage limits and charge taper still apply. Save and reboot.</p>
+
+        <label>Minimum reported SOC before empty anchor, percent: </label>
+        <input type='number' name='SOCOBSREPORTMIN' value="%SOCOBSREPORTMIN%"
+        min="0.01" max="99.98" step="0.01" />
+        <p style="grid-column: 1 / -1; margin: 0 0 8px;">Default 0.01&#37;. Set above the inverter's
+        discharge-stop threshold to continue to the voltage-based empty anchor. Applied after SOC
+        rescaling, without changing counted Ah. Must be below the reporting maximum. This replaces
+        the reported-SOC reserve; keep a suitable empty anchor and cell voltage protections. Save and reboot.</p>
 
         <label>Full anchor only counts at or below, W: </label>
         <input type='number' name='SOCOBSMAXW' value="%SOCOBSMAXW%"

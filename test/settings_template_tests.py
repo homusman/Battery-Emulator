@@ -19,7 +19,7 @@ def render_body(body):
             return "%"
         if not re.fullmatch(r"[A-Z][A-Z0-9_]*", name):
             raise ValueError("Invalid settings template marker: " + repr(name[:80]))
-        return "99.99" if name == "SOCOBSREPORTMAX" else ""
+        return {"SOCOBSREPORTMAX": "99.99", "SOCOBSREPORTMIN": "0.01"}.get(name, "")
     rendered = re.sub(r"%([^%]*)%", replace, body)
     # Any remaining percent was unmatched (escaped percents are not currently needed in this body).
     if "%" in rendered:
@@ -50,10 +50,12 @@ class SettingsTemplateTests(unittest.TestCase):
         rendered = render_body(settings_body(SOURCE.read_text(encoding="utf-8")))
         fields = Fields()
         fields.feed(rendered)
-        for name in ["CHGTAPERSTART", "CHGTAPERVFLOOR", "SOCOBSREPORTMAX", "SOCOBSMAXW",
+        for name in ["CHGTAPERSTART", "CHGTAPERVFLOOR", "SOCOBSREPORTMAX", "SOCOBSREPORTMIN", "SOCOBSMAXW",
                      "SOCOBSEMPTYMV", "SOCOBSTMO", "CNTCTRL", "MQTTENABLED", "MQTTPORT"]:
             self.assertIn(name, fields.inputs)
         self.assertEqual(fields.inputs["SOCOBSREPORTMAX"]["value"], "99.99")
+        self.assertEqual(fields.inputs["SOCOBSREPORTMIN"]["value"], "0.01")
+        self.assertIn("Default 0.01%", fields.text)
         self.assertIn("Default 99.99%", fields.text)
         self.assertTrue(any("grid-column: 1 / -1" in note.get("style", "") for note in fields.notes))
 

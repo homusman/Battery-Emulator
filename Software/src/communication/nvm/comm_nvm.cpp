@@ -233,6 +233,8 @@ void init_stored_settings() {
   soc_observer_full_mV = settings.getUInt("SOCOBSFULLMV", 3360);
   soc_observer_empty_mV = settings.getUInt("SOCOBSEMPTYMV", 3150);
   soc_observer_full_pptt = settings.getUInt("SOCOBSFULLPCT", 100) * 100;
+  soc_observer_unconfirmed_min_pptt =
+      std::min<uint32_t>(settings.getUInt("SOCOBSREPORTMIN", 1), 9998u);
   soc_observer_unconfirmed_max_pptt =
       std::min<uint32_t>(settings.getUInt("SOCOBSREPORTMAX", 9999), 9999u);
   soc_observer_empty_pptt = settings.getUInt("SOCOBSEMPTYPCT", 0) * 100;
