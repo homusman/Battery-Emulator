@@ -2470,8 +2470,8 @@ String qnhck_zero_text(uint16_t zero_mV) {
         <label>Maximum reported SOC before full anchor, percent: </label>
         <input type='number' name='SOCOBSREPORTMAX' value="%SOCOBSREPORTMAX%"
         min="0.01" max="99.99" step="0.01" />
-        <p>Caps the inverter-facing SOC after scaling until the full anchor is confirmed.
-        Default 99.99%. The Ah counter keeps running internally. Choose below the inverter's
+        <p style="grid-column: 1 / -1; margin: 0 0 8px;">Caps the inverter-facing SOC after scaling until the full anchor is confirmed.
+        Default 99.99&#37;. The Ah counter keeps running internally. Choose below the inverter's
         charge-stop threshold. Voltage limits and charge taper still apply. Save and reboot.</p>
 
         <label>Full anchor only counts at or below, W: </label>
