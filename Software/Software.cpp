@@ -509,6 +509,7 @@ void update_calculated_values(uint32_t currentMillis) {
 
   /* Roll the packs up into the one view the inverter protocols and the safety layer read */
   update_aggregate_values();
+  soc_observer_apply_reporting_ceiling();
 }
 
 void check_reset_reason() {

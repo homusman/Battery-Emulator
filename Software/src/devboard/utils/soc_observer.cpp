@@ -1,5 +1,6 @@
 #include "soc_observer.h"
 #include "soc_observer_metrics.h"
+#include "soc_observer_reporting.h"
 
 #include <Arduino.h>
 #include <math.h>
@@ -16,6 +17,7 @@ uint16_t soc_observer_learn_rate_pct = 50;
 uint16_t soc_observer_full_mV = 3360;
 uint16_t soc_observer_empty_mV = 3150;
 uint16_t soc_observer_full_pptt = 10000;
+uint16_t soc_observer_unconfirmed_max_pptt = 9999;
 uint16_t soc_observer_empty_pptt = 0;
 uint16_t soc_observer_anchor_max_W = 500;
 uint16_t soc_observer_timeout_s = 60;
@@ -26,6 +28,18 @@ bool soc_observer_bms_soh_valid = false;
 uint16_t soc_observer_bms_pptt = 0;
 bool soc_observer_bms_valid = false;
 SocObserverStats soc_observer_stats;
+static bool full_anchor_confirmed = false;
+
+void soc_observer_apply_reporting_ceiling() {
+  if (!soc_observer_enabled || datalayer.system.info.configured_batteries >= 2 ||
+      datalayer.battery_settings.user_requests_balancing || !soc_observer_stats.current_leg.valid) {
+    return;
+  }
+  auto& reported = datalayer.battery.status.reported_soc;
+  reported =
+      soc_observer_reported_pptt(reported, full_anchor_confirmed, soc_observer_unconfirmed_max_pptt, 10000, 0);
+  datalayer.aggregate.reported_soc = reported;
+}
 
 /* An anchor has to hold this long before it counts, so a spike or a sag cannot reset the counter */
 static constexpr float ANCHOR_DEBOUNCE_S = 20.0f;
@@ -402,6 +416,7 @@ void soc_observer_update() {
   }
 
   // The configured energy and nominal Ah stay fixed; only the observer's working Ah can learn.
+  full_anchor_confirmed = at_full;
   st.real_soc = (uint16_t)lroundf(soc_pptt);
   const SocObserverMetrics metrics =
       calculate_soc_observer_metrics(soc_observer_stats.cap_mAh, soc_observer_nominal_capacity_Ah,

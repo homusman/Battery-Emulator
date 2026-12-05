@@ -3,6 +3,7 @@
 #include <esp_random.h>
 #include <algorithm>
 #include <atomic>
+#include <math.h>
 #include <new>
 #include <vector>
 #include "../../battery/BATTERIES.h"
@@ -739,6 +740,12 @@ void init_webserver() {
             }
           }
 
+          if (p->name() == "SOCOBSREPORTMAX") {
+            const float percent = p->value().toFloat();
+            if (isfinite(percent) && percent >= 0.01f && percent <= 99.99f) {
+              settings.saveUInt("SOCOBSREPORTMAX", (uint32_t)lroundf(percent * 100.0f));
+            }
+          }
           for (auto& uintSetting : uintSettingNames) {
             if (p->name() == uintSetting) {
               auto value = atoi(p->value().c_str());

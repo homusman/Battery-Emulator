@@ -17,6 +17,7 @@
 #include "../../lib/bblanchon-ArduinoJson/ArduinoJson.h"
 #include "../utils/events.h"
 #include "../utils/soc_observer.h"
+#include "../utils/soc_observer_reporting.h"
 #include "../utils/timer.h"
 #include "../webserver/webserver.h"
 #include "mqtt_client.h"
@@ -239,6 +240,7 @@ static const SensorConfig batterySensorConfigTemplate[] = {
     // qualified (and can teach the capacity), "all" is the last leg completed in each direction, clean or not.
     // With the observer on, State of Health above is the observer's own figure. This is the BMS's.
     {"state_of_health_bms", "State of Health (BMS)", "%", "", soc_observer_shows_bms},
+    {"observer_current_leg_status", "Observer current leg status", "", "", soc_observer_shows_bms},
     {"observer_current_leg_charge_ah", "Observer current leg charge (Ah)", "Ah", "", soc_observer_shows_bms},
     {"observer_current_leg_discharge_ah", "Observer current leg discharge (Ah)", "Ah", "", soc_observer_shows_bms},
     {"observer_current_leg_net_ah", "Observer current leg net (Ah)", "Ah", "", soc_observer_shows_bms},
@@ -552,6 +554,7 @@ void set_battery_attributes(JsonDocument& doc, const DATALAYER_BATTERY_TYPE& bat
   if (soc_observer_enabled && &battery_data == &datalayer.battery) {
     // Leg figures are omitted until a leg has been completed, so they read unknown rather than 0
     const SocObserverStats& os = soc_observer_stats;
+    doc["observer_current_leg_status"] = soc_observer_leg_status(os.current_leg);
     if (os.current_leg.valid) {
       const SocObserverProgress& progress = os.current_leg;
       doc["observer_current_leg_charge_ah"] = progress.charge_Ah;
@@ -873,6 +876,18 @@ static bool publish_sensor_discovery(const SensorConfig& config, const char* id_
         "'clean_so_far': value_json.observer_current_leg_clean_so_far | default(false), "
         "'reason': value_json.observer_current_leg_reason | default('not initialized')} | tojson }}";
   }
+  if (strcmp(config.entity_id, "observer_current_leg_status") == 0) {
+    doc.remove("state_class");
+    doc.remove("suggested_display_precision");
+    doc["state_topic"] = topic_name + "/observer_current_leg_status";
+    doc["value_template"] = "{{ value }}";
+    doc["device_class"] = "enum";
+    JsonArray options = doc["options"].to<JsonArray>();
+    options.add("not_initialized");
+    options.add("unanchored");
+    options.add("clean_so_far");
+    options.add("unclean");
+  }
   // "heap_fragmentation" is a percentage with no matching device_class either. Mark it as a
   // measurement and show one decimal, like the ESPHome debug sensor does.
   if (strcmp(config.entity_id, "heap_fragmentation") == 0) {
@@ -1037,6 +1052,13 @@ static bool publish_common_info(void) {
         log_publish_failure("Common info");
         return false;
       }
+    }
+
+    if (soc_observer_enabled && datalayer.system.info.configured_batteries < 2 &&
+        !mqtt_publish((topic_name + "/observer_current_leg_status").c_str(),
+                      soc_observer_leg_status(soc_observer_stats.current_leg), false)) {
+      log_publish_failure("Observer leg status");
+      return false;
     }
 
     // The installation on "/info_multi". Nothing to aggregate with a single pack.

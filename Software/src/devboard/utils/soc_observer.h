@@ -20,6 +20,7 @@ extern uint16_t soc_observer_learn_rate_pct;       // 100 = take the measured va
 extern uint16_t soc_observer_full_mV;              // max cell at/above this (and idle) re-anchors SOC to the full value
 extern uint16_t soc_observer_empty_mV;             // min cell at/below this re-anchors SOC to the empty value
 extern uint16_t soc_observer_full_pptt;            // SOC set at the full anchor, 0.01% units (10000 = 100%)
+extern uint16_t soc_observer_unconfirmed_max_pptt;  // reported ceiling before confirmed full anchor, 0.01% units
 extern uint16_t soc_observer_empty_pptt;           // SOC set at the empty anchor, 0.01% units
 extern uint16_t soc_observer_anchor_max_W;         // |power| must be at or below this for the full anchor to count
 extern uint16_t soc_observer_timeout_s;            // power input older than this is treated as missing
@@ -63,6 +64,9 @@ void soc_observer_set_power(float power_W);
 
 /** Force the counter to this SOC, percent 0-100. Called from MQTT (SET_SOC). */
 void soc_observer_set_soc_pct(float soc_pct);
+
+/** Cap inverter-facing SOC after scaling/aggregation, single-pack observer only. */
+void soc_observer_apply_reporting_ceiling();
 
 /** Run once per second, after battery->update_values() and before update_calculated_values(). */
 void soc_observer_update();

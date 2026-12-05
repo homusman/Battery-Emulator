@@ -679,6 +679,9 @@ String raw_settings_processor(const String& var, BatteryEmulatorSettingsStore& s
   if (var == "SOCOBSEMPTYMV") {
     return String(clamp_u32(settings.getUInt("SOCOBSEMPTYMV", 3150), 2000, 4000));
   }
+  if (var == "SOCOBSREPORTMAX") {
+    return String(clamp_u32(settings.getUInt("SOCOBSREPORTMAX", 9999), 1, 9999) / 100.0f, 2);
+  }
   if (var == "SOCOBSFULLPCT") {
     return String(clamp_u32(settings.getUInt("SOCOBSFULLPCT", 100), 50, 100));
   }
@@ -2463,6 +2466,13 @@ String qnhck_zero_text(uint16_t zero_mV) {
         <label>Full anchor sets SOC to, percent: </label>
         <input type='number' name='SOCOBSFULLPCT' value="%SOCOBSFULLPCT%"
         min="50" max="100" step="1" />
+
+        <label>Maximum reported SOC before full anchor, percent: </label>
+        <input type='number' name='SOCOBSREPORTMAX' value="%SOCOBSREPORTMAX%"
+        min="0.01" max="99.99" step="0.01" />
+        <p>Caps the inverter-facing SOC after scaling until the full anchor is confirmed.
+        Default 99.99%. The Ah counter keeps running internally. Choose below the inverter's
+        charge-stop threshold. Voltage limits and charge taper still apply. Save and reboot.</p>
 
         <label>Full anchor only counts at or below, W: </label>
         <input type='number' name='SOCOBSMAXW' value="%SOCOBSMAXW%"
